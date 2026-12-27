@@ -1,66 +1,45 @@
 #!/usr/bin/env python3
-"""Smoke Detector Restaurant Review entry.
+"""Smoke Detector Restaurant Review entry for make.fun.
 
-Writes one single-line review (at most 180 characters) to entry.txt in the
-output directory named by MAKEFUN_OUTPUT_DIR, defaulting to /output.
-Pure standard library, deterministic, no network.
+Writes one single line -- a scathing restaurant review of dinner in the
+voice of the kitchen smoke detector that watched it happen -- to
+/output/entry.txt (UTF-8, well under the 180-character gate).
 """
 
 import os
 import sys
 
-REVIEW = (
-    "Five stars: beeped at innocent toast, slept through the flambe, then "
-    "screamed at dessert like it owed rent - a critic with range and no chill."
+LINE = (
+    "One star from your smoke detector: I screamed at his charcoal "
+    "chicken, he called it 'blackened,' then fanned me with the "
+    "takeout menu."
 )
 
-
-def verify_written(path, expected):
-    """Read entry.txt back and confirm it holds exactly the review line."""
-    with open(path, "r", encoding="utf-8") as handle:
-        written = handle.read()
-    if written != expected + "\n":
-        raise ValueError("entry.txt readback does not match the review")
-    if len(expected) > 180 or "\n" in expected:
-        raise ValueError("review breaks the single-line 180-character limit")
-    return len(expected)
+MAX_CHARS = 180
+DEFAULT_OUTPUT = "/output/entry.txt"
 
 
-def output_path():
-    """Return the entry.txt path inside the grader's output directory."""
-    directory = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    return os.path.join(directory, "entry.txt")
-
-
-def main():
-    line = REVIEW.strip()
-    if "\n" in line or "\r" in line:
-        print("review must be a single line", file=sys.stderr)
-        return 1
-    if len(line) > 180:
-        print("review exceeds 180 characters", file=sys.stderr)
-        return 1
-    path = output_path()
-    parent = os.path.dirname(path)
-    if parent:
-        try:
-            os.makedirs(parent, exist_ok=True)
-        except OSError:
-            pass
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(line + "\n")
+def main(argv):
+    output_path = argv[1] if len(argv) > 1 else DEFAULT_OUTPUT
+    parent = os.path.dirname(os.path.abspath(output_path))
+    os.makedirs(parent, exist_ok=True)
+    with open(output_path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(LINE + "\n")
     try:
-        os.chmod(path, 0o644)
+        os.chmod(output_path, 0o644)
     except OSError:
         pass
-    try:
-        count = verify_written(path, line)
-    except (OSError, ValueError) as error:
-        print(f"verification failed: {error}", file=sys.stderr)
-        return 1
-    print(f"{line} ({count} characters)")
+    # Readback self-check: the gate wants UTF-8 text of 1 to 180
+    # characters, one line, not only white space.
+    with open(output_path, "r", encoding="utf-8") as handle:
+        written = handle.read()
+    lines = written.splitlines()
+    assert len(lines) == 1, "entry must be exactly one line"
+    assert lines[0].strip(), "entry must not be only white space"
+    assert 1 <= len(lines[0]) <= MAX_CHARS, "entry length out of gate"
+    assert lines[0] == LINE, "entry on disk differs from the review"
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv))
